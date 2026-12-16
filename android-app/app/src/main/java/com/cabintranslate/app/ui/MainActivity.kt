@@ -16,9 +16,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
-import android.widget.EditText
 import android.widget.SeekBar
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -30,26 +28,20 @@ import com.cabintranslate.app.databinding.ActivityMainBinding
 import com.cabintranslate.app.model.CabinConfig
 import com.cabintranslate.app.model.CabinPrefs
 import com.cabintranslate.app.model.CabinStateBus
+import com.cabintranslate.app.model.DEFAULT_CLOUD_SERVER
 import com.cabintranslate.app.service.CabinCaptureService
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONObject
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private var suppressSpinnerCallbacks = true
 
-    private var currentServerHost: String = "192.168.1.102:8000"
     private var currentMode: String = "live_e2e"
     private var currentThemeMode: String = "dark"
     private var showTelemetry: Boolean = false
@@ -80,8 +72,6 @@ class MainActivity : AppCompatActivity() {
         "gemini:Aoede",
         "gemini:Puck",
         "gemini:Charon",
-        "piper:vais1000",
-        "piper:vivos:8",
     )
     private val voiceLabels = listOf(
         "🎭 Nhân bản giọng & cảm xúc gốc (End-to-End)",
@@ -90,8 +80,6 @@ class MainActivity : AppCompatActivity() {
         "🎙️ Nữ ấm áp (Studio)",
         "🎙️ Nam trẻ trung (Studio)",
         "🎙️ Nam trầm (Studio)",
-        "⚡ Nữ Offline (Không cần mạng)",
-        "⚡ Nam Trầm Offline",
     )
 
     private val permissionLauncher = registerForActivityResult(
@@ -151,7 +139,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Sync UI in case user switched mode or swapped languages from the Floating Overlay
         loadSavedConfig()
     }
 
@@ -188,7 +175,6 @@ class MainActivity : AppCompatActivity() {
     private fun loadSavedConfig() {
         suppressSpinnerCallbacks = true
         val cfg = CabinPrefs.load(this)
-        currentServerHost = cfg.serverHost
         currentMode = cfg.mode
         currentThemeMode = cfg.themeMode
         showTelemetry = cfg.showTelemetry
@@ -237,7 +223,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun readConfigFromUi(): CabinConfig = CabinConfig(
-        serverHost = currentServerHost.trim().ifBlank { "192.168.1.102:8000" },
+        serverHost = DEFAULT_CLOUD_SERVER,
         mode = currentMode,
         sourceLang = sourceLangCodes[binding.spSourceLang.selectedItemPosition],
         targetLang = targetLangCodes[binding.spTargetLang.selectedItemPosition],
@@ -262,7 +248,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindActions() {
-        // 1-Tap Light Mode / Dark Mode Toggle
         binding.btnToggleTheme.setOnClickListener {
             currentThemeMode = if (currentThemeMode == "light") "dark" else "light"
             saveCurrentConfig()
@@ -275,10 +260,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnOpenSettings.setOnClickListener {
-            showAdvancedSettingsDialog()
+            showSettingsDialog()
         }
 
-        // 1-Tap Quick Mode Switch Pills
         binding.btnModeE2E.setOnClickListener { selectMode("live_e2e") }
         binding.btnModeCascaded.setOnClickListener { selectMode("cascaded") }
 
@@ -326,55 +310,22 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showAdvancedSettingsDialog() {
+    private fun showSettingsDialog() {
         val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_server_settings, null)
-        val etHost = dialogView.findViewById<EditText>(R.id.etDialogServerHost)
-        val btnTest = dialogView.findViewById<MaterialButton>(R.id.btnDialogTestServer)
-        val tvResult = dialogView.findViewById<TextView>(R.id.tvDialogTestResult)
         val swTelemetry = dialogView.findViewById<MaterialSwitch>(R.id.swDialogTelemetry)
         val btnDialogBrowser = dialogView.findViewById<MaterialButton>(R.id.btnDialogOpenBrowser)
 
-        etHost.setText(currentServerHost)
         swTelemetry.isChecked = showTelemetry
 
-        btnTest.setOnClickListener {
-            val testCfg = readConfigFromUi().copy(serverHost = etHost.text.toString().trim())
-            val url = testCfg.buildHealthUrl()
-            tvResult.text = "Đang kiểm tra..."
-            lifecycleScope.launch {
-                val msg = withContext(Dispatchers.IO) {
-                    try {
-                        val client = OkHttpClient.Builder()
-                            .connectTimeout(4, TimeUnit.SECONDS)
-                            .readTimeout(4, TimeUnit.SECONDS)
-                            .build()
-                        val resp = client.newCall(Request.Builder().url(url).build()).execute()
-                        val body = resp.body?.string().orEmpty()
-                        if (resp.isSuccessful) {
-                            val j = JSONObject(body)
-                            "✅ OK (${j.optString("asr_device")})"
-                        } else {
-                            "⚠️ Lỗi HTTP ${resp.code}"
-                        }
-                    } catch (e: Exception) {
-                        "❌ Không kết nối được"
-                    }
-                }
-                tvResult.text = msg
-            }
-        }
-
         val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle("⚙️ Cài đặt nâng cao")
+            .setTitle("⚙️ Cài đặt")
             .setView(dialogView)
-            .setNegativeButton("Hủy", null)
+            .setNegativeButton("Đóng", null)
             .setPositiveButton("Lưu") { _, _ ->
-                currentServerHost = etHost.text.toString().trim().ifBlank { currentServerHost }
                 showTelemetry = swTelemetry.isChecked
                 binding.tvMetrics.visibility = if (showTelemetry) View.VISIBLE else View.GONE
                 saveCurrentConfig()
                 pushLiveConfigIfRunning()
-                Toast.makeText(this, "Đã lưu cài đặt.", Toast.LENGTH_SHORT).show()
             }
             .create()
 

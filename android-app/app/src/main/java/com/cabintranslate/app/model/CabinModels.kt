@@ -6,8 +6,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
+const val DEFAULT_CLOUD_SERVER = "https://cabin-translate-backend.onrender.com"
+
 data class CabinConfig(
-    val serverHost: String = "192.168.1.102:8000",
+    val serverHost: String = DEFAULT_CLOUD_SERVER,
     val mode: String = "live_e2e", // "live_e2e" (Gemini 4 Live Translate expressive) | "cascaded" (3-stage free)
     val sourceLang: String = "en",
     val targetLang: String = "vi",
@@ -107,7 +109,8 @@ object CabinPrefs {
     fun load(context: Context): CabinConfig {
         val sp = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         return CabinConfig(
-            serverHost = sp.getString("serverHost", "192.168.1.102:8000") ?: "192.168.1.102:8000",
+            // Always connect to the built-in 24/7 Cloud Backend (zero user configuration required)
+            serverHost = DEFAULT_CLOUD_SERVER,
             mode = sp.getString("mode", "live_e2e") ?: "live_e2e",
             sourceLang = sp.getString("sourceLang", "en") ?: "en",
             targetLang = sp.getString("targetLang", "vi") ?: "vi",
@@ -122,7 +125,6 @@ object CabinPrefs {
 
     fun save(context: Context, config: CabinConfig) {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
-            .putString("serverHost", config.serverHost)
             .putString("mode", config.mode)
             .putString("sourceLang", config.sourceLang)
             .putString("targetLang", config.targetLang)
