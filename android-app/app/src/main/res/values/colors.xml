@@ -1,0 +1,18 @@
+<resources>
+    <!-- Modern Clean Light Mode Palette -->
+    <color name="bg_dark">#F4F7FB</color>
+    <color name="surface_dark">#FFFFFF</color>
+    <color name="surface_deep">#EAF0F8</color>
+    <color name="border_slate">#CBD5E1</color>
+    <color name="text_primary">#0F172A</color>
+    <color name="text_muted">#475569</color>
+    <color name="text_caption">#1D4ED8</color>
+    <color name="accent_blue">#2563EB</color>
+    <color name="accent_green">#16A34A</color>
+    <color name="accent_red">#DC2626</color>
+    <color name="accent_amber">#D97706</color>
+    <color name="overlay_bg">#F2FFFFFF</color>
+    <color name="chip_bg">#E2E8F0</color>
+    <color name="chip_active_bg">#2563EB</color>
+    <color name="chip_active_text">#FFFFFF</color>
+</resources>

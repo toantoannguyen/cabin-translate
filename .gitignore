@@ -1,0 +1,30 @@
+# Secrets & Local Environment (NEVER commit API keys!)
+.env
+*.env.local
+
+# Python virtual environments & caches
+backend/.venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Heavy local AI voice models (~120MB ONNX - download via HuggingFace if running offline)
+backend/models/
+
+# Android Studio / Gradle build artifacts & machine-specific SDK paths
+android-app/local.properties
+android-app/.gradle/
+android-app/.idea/
+android-app/build/
+android-app/app/build/
+android-app/.kotlin/
+*.iml
+*.jks
+*.keystore
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+.vscode/

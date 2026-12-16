@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cabin Translate Studio — Live EN→VI Dubbing Tester</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div>
+        <h1>🎙️ Cabin Translate Studio</h1>
+        <p class="subtitle">Pipeline 3 tầng thời gian thực (Silero VAD → Faster-Whisper GPU → Dịch Cabin → Piper Local / Online TTS + Adaptive Pacing)</p>
+      </div>
+      <div class="status-group">
+        <span id="badge-conn" class="badge badge-off">Chưa kết nối</span>
+        <span id="badge-asr" class="badge badge-neutral">ASR: ...</span>
+        <span id="badge-mt" class="badge badge-neutral">MT: ...</span>
+      </div>
+    </header>
+
+    <div id="banner-warning" class="banner hidden"></div>
+
+    <!-- Control Panel -->
+    <section class="panel controls-panel">
+      <div class="controls-row">
+        <button id="btn-tab" class="btn btn-primary">🖥️ Bắt tiếng Tab (YouTube / Web)</button>
+        <button id="btn-mic" class="btn btn-secondary">🎤 Bắt tiếng Micro</button>
+        <button id="btn-stop" class="btn btn-danger" disabled>⏹ Dừng</button>
+        <button id="btn-reset" class="btn btn-ghost">↺ Xóa ngữ cảnh</button>
+        <button id="btn-export" class="btn btn-ghost">📊 Xuất CSV số liệu</button>
+      </div>
+
+      <div class="lang-bar">
+        <label class="field">
+          <span>Ngôn ngữ đầu vào (Input)</span>
+          <select id="sel-src-lang">
+            <option value="en" selected>🇬🇧 Tiếng Anh (English)</option>
+            <option value="vi">🇻🇳 Tiếng Việt (Vietnamese)</option>
+            <option value="zh">🇨🇳 Tiếng Trung (Chinese)</option>
+            <option value="ja">🇯🇵 Tiếng Nhật (Japanese)</option>
+            <option value="ko">🇰🇷 Tiếng Hàn (Korean)</option>
+            <option value="auto">🌐 Tự động nhận diện (Auto)</option>
+          </select>
+        </label>
+
+        <button id="btn-swap-lang" class="btn btn-ghost btn-swap" title="Đảo chiều ngôn ngữ">⇄</button>
+
+        <label class="field">
+          <span>Ngôn ngữ đầu ra (Output)</span>
+          <select id="sel-tgt-lang">
+            <option value="vi" selected>🇻🇳 Tiếng Việt (Vietnamese)</option>
+            <option value="en">🇬🇧 Tiếng Anh (English)</option>
+            <option value="zh">🇨🇳 Tiếng Trung (Chinese)</option>
+            <option value="ja">🇯🇵 Tiếng Nhật (Japanese)</option>
+            <option value="ko">🇰🇷 Tiếng Hàn (Korean)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="settings-grid">
+        <label class="field">
+          <span>Chế độ kiến trúc (Pipeline Mode)</span>
+          <select id="sel-mode">
+            <option value="live_e2e">🎭 End-to-End Cảm xúc — Gemini 4 Live Translate (Nhân bản giọng gốc)</option>
+            <option value="cascaded" selected>⚡ Pipeline 3 tầng — Miễn phí (Whisper GPU + Gemini + TTS)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Chuyên ngành (Domain Preset)</span>
+          <select id="sel-domain">
+            <option value="general">Tổng quát / Đời sống</option>
+            <option value="it">Công nghệ thông tin (IT/AI)</option>
+            <option value="business">Kinh tế & Kinh doanh</option>
+            <option value="academic">Học thuật / Khoa học (Coursera/TED)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Giọng đọc đầu ra (TTS)</span>
+          <select id="sel-voice">
+            <option value="live:clone">🎭 Nhân bản giọng &amp; cảm xúc diễn giả gốc (End-to-End)</option>
+            <option value="gtts:auto" selected>⭐ Google TTS — Chuẩn dấu, dễ nghe (~250ms Live)</option>
+            <option value="gemini:Kore">🎙️ Gemini Studio — Nữ truyền cảm (Kore)</option>
+            <option value="gemini:Aoede">🎙️ Gemini Studio — Nữ ấm áp (Aoede)</option>
+            <option value="gemini:Puck">🎙️ Gemini Studio — Nam trẻ trung (Puck)</option>
+            <option value="gemini:Charon">🎙️ Gemini Studio — Nam trầm phát thanh viên (Charon)</option>
+            <option value="piper:vais1000" data-vi-only="true">⚡ Piper Offline — Nữ Việt (~60ms, không cần mạng)</option>
+            <option value="piper:vivos:8" data-vi-only="true">⚡ Piper Offline — Nam Trầm (~40ms, không cần mạng)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Âm lượng tiếng gốc (Auto Ducking): <strong id="lbl-orig-vol">12%</strong></span>
+          <input type="range" id="rng-orig-vol" min="0" max="100" value="12" />
+        </label>
+
+        <label class="field checkbox-field">
+          <input type="checkbox" id="chk-pacing" checked />
+          <span><strong>Adaptive Pacing</strong> (tự tăng tốc 1.0x→1.35x chống trượt nhịp)</span>
+        </label>
+
+        <div class="field vu-field">
+          <span>Mức âm thanh đầu vào</span>
+          <div class="vu-track"><div id="vu-bar" class="vu-bar"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Metrics -->
+    <section class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-label">Tầng 1: ASR (GPU)</div>
+        <div id="m-asr" class="metric-value">— ms</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Tầng 2: Dịch Cabin</div>
+        <div id="m-mt" class="metric-value">— ms</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Tầng 3: TTS Việt</div>
+        <div id="m-tts" class="metric-value">— ms</div>
+      </div>
+      <div class="metric-card accent">
+        <div class="metric-label">Tổng trễ (End-to-End)</div>
+        <div id="m-total" class="metric-value">— ms</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Hàng đợi TTS (Q_dur)</div>
+        <div id="m-queue" class="metric-value">0.0s</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Tốc độ đọc / Chế độ</div>
+        <div id="m-speed" class="metric-value">1.00x (normal)</div>
+      </div>
+    </section>
+
+    <!-- Quick Text Test -->
+    <section class="panel quick-test">
+      <div class="quick-header">
+        <strong>⚡ Test nhanh Dịch Cabin + Giọng đọc (hỗ trợ đoạn văn dài; chọn cùng ngôn ngữ để đọc nguyên văn)</strong>
+      </div>
+      <div class="quick-row">
+        <textarea
+          id="txt-quick"
+          rows="2"
+          placeholder="Nhập hoặc dán văn bản theo ngôn ngữ đầu vào để dịch và nghe thử..."
+        >Today we are going to build a low-latency streaming architecture that translates videos in real time.</textarea>
+        <button id="btn-quick" class="btn btn-primary">Dịch & Đọc ngay</button>
+      </div>
+    </section>
+
+    <!-- Live Transcript Log -->
+    <section class="panel log-panel">
+      <div class="log-header">
+        <strong>📜 Nhật ký Dịch Cabin thời gian thực</strong>
+        <span id="seg-count" class="muted">0 đoạn</span>
+      </div>
+      <div id="log-list" class="log-list">
+        <div class="empty-state">
+          Nhấn <strong>"Bắt tiếng Tab (YouTube / Web)"</strong> → chọn một tab trình duyệt đang mở YouTube/Coursera/TED (nhớ bật ô <em>Chia sẻ âm thanh của tab</em>) để bắt đầu dịch cabin trực tiếp.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

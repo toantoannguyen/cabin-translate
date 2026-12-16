@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">Cabin Translate</string>
+    <string name="notif_channel_name">Dịch Cabin Thời Gian Thực</string>
+    <string name="notif_running_title">Cabin Translate đang hoạt động</string>
+    <string name="notif_running_text">Đang bắt âm thanh video và phát giọng dịch cabin...</string>
+</resources>

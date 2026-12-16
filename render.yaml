@@ -1,0 +1,19 @@
+# 1-Click Blueprint for Render.com (https://render.com)
+services:
+  - type: web
+    name: cabin-translate-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ASR_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_LIVE_TRANSLATE_MODEL
+        value: gemini-4-live-translate
+      - key: TTS_DEFAULT_VOICE
+        value: gtts:auto
