@@ -13,9 +13,12 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.cabintranslate.app.R
 import com.cabintranslate.app.audio.AdaptivePacingPlayer
@@ -38,11 +41,15 @@ class CabinCaptureService : Service() {
         const val ACTION_STOP = "com.cabintranslate.app.ACTION_STOP"
         const val ACTION_UPDATE_CONFIG = "com.cabintranslate.app.ACTION_UPDATE_CONFIG"
         const val ACTION_REFRESH_THEME = "com.cabintranslate.app.ACTION_REFRESH_THEME"
+        const val ACTION_TOGGLE_OVERLAY = "com.cabintranslate.app.ACTION_TOGGLE_OVERLAY"
+        const val ACTION_SET_OVERLAY_VISIBLE = "com.cabintranslate.app.ACTION_SET_OVERLAY_VISIBLE"
         const val EXTRA_RESULT_CODE = "extra_result_code"
         const val EXTRA_RESULT_DATA = "extra_result_data"
         const val EXTRA_CAPTURE_IN_APP = "extra_capture_in_app"
+        const val EXTRA_SHOW_OVERLAY = "extra_show_overlay"
     }
 
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var mediaProjection: MediaProjection? = null
     private var capturer: PlaybackAudioCapturer? = null
     private var wsClient: CabinWebSocketClient? = null
@@ -54,6 +61,9 @@ class CabinCaptureService : Service() {
 
     @Volatile
     private var isPaused = false
+
+    @Volatile
+    private var isOverlayShown = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -83,6 +93,19 @@ class CabinCaptureService : Service() {
                 overlayController?.refreshTheme()
                 return START_STICKY
             }
+            ACTION_TOGGLE_OVERLAY -> {
+                if (CabinStateBus.state.value.isRunning) {
+                    setOverlayVisible(!isOverlayShown, fromOverlayButton = false)
+                }
+                return START_STICKY
+            }
+            ACTION_SET_OVERLAY_VISIBLE -> {
+                if (CabinStateBus.state.value.isRunning) {
+                    val show = intent.getBooleanExtra(EXTRA_SHOW_OVERLAY, true)
+                    setOverlayVisible(show, fromOverlayButton = false)
+                }
+                return START_STICKY
+            }
             ACTION_START -> {
                 val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
                 val captureInApp = intent.getBooleanExtra(EXTRA_CAPTURE_IN_APP, false)
@@ -106,6 +129,9 @@ class CabinCaptureService : Service() {
         resultData: Intent,
         captureInApp: Boolean,
     ) {
+        val config = CabinPrefs.load(this)
+        isOverlayShown = config.showOverlay && Settings.canDrawOverlays(this)
+
         createNotificationChannel()
         val notif = buildNotification()
 
@@ -116,12 +142,12 @@ class CabinCaptureService : Service() {
             startForeground(NOTIF_ID, notif)
         }
 
-        val config = CabinPrefs.load(this)
         acquireLowLatencyWifiLock()
         CabinStateBus.update {
             it.copy(
                 isRunning = true,
                 isConnected = false,
+                isOverlayVisible = isOverlayShown,
                 activeMode = config.mode,
                 activeSourceLang = config.sourceLang,
                 activeTargetLang = config.targetLang,
@@ -149,69 +175,9 @@ class CabinCaptureService : Service() {
         val livePcm = PcmStreamPlayer(this)
         pcmStreamPlayer = livePcm
 
-        // 2. Setup Floating Overlay Widget if SYSTEM_ALERT_WINDOW is granted
-        if (Settings.canDrawOverlays(this)) {
-            overlayController = FloatingOverlayController(
-                context = this,
-                onTogglePause = {
-                    isPaused = !isPaused
-                    CabinStateBus.update {
-                        it.copy(
-                            isPaused = isPaused,
-                            vuLevel = if (isPaused) 0 else it.vuLevel,
-                            statusText = if (isPaused) {
-                                "⏸️ Đã tạm dừng (chạm ▶ trên bong bóng nổi để dịch tiếp)"
-                            } else {
-                                "🟢 Đang dịch cabin trực tiếp"
-                            },
-                        )
-                    }
-                    isPaused
-                },
-                onToggleMute = {
-                    val muted = !player.isMuted
-                    player.isMuted = muted
-                    livePcm.isMuted = muted
-                    CabinStateBus.update { it.copy(isMuted = muted) }
-                    muted
-                },
-                onQuickSwitchMode = {
-                    val cur = CabinPrefs.load(this)
-                    val nextMode = if (cur.mode == "live_e2e") "cascaded" else "live_e2e"
-                    val nextVoice = if (nextMode == "live_e2e") "live:clone" else "gtts:auto"
-                    val updated = cur.copy(mode = nextMode, voice = nextVoice)
-                    CabinPrefs.save(this, updated)
-                    CabinStateBus.update {
-                        it.copy(
-                            activeMode = updated.mode,
-                            lastTargetText = if (nextMode == "live_e2e") {
-                                "🎭 Đã chuyển sang End-to-End Cảm xúc..."
-                            } else {
-                                "⚡ Đã chuyển sang Pipeline 3 tầng..."
-                            },
-                        )
-                    }
-                    wsClient?.sendConfig(updated)
-                },
-                onQuickSwapLang = {
-                    val cur = CabinPrefs.load(this)
-                    val newSrc = cur.targetLang
-                    val newTgt = if (cur.sourceLang == "auto") "vi" else cur.sourceLang
-                    val updated = cur.copy(sourceLang = newSrc, targetLang = newTgt)
-                    CabinPrefs.save(this, updated)
-                    CabinStateBus.update {
-                        it.copy(
-                            activeSourceLang = updated.sourceLang,
-                            activeTargetLang = updated.targetLang,
-                        )
-                    }
-                    wsClient?.sendConfig(updated)
-                },
-                onStopRequested = {
-                    stopEverything()
-                    stopSelf()
-                },
-            ).also { it.show() }
+        // 2. Setup Floating Overlay Widget only if enabled by user AND SYSTEM_ALERT_WINDOW is granted
+        if (isOverlayShown) {
+            ensureOverlayController().show()
         }
 
         // 3. Obtain MediaProjection
@@ -313,8 +279,120 @@ class CabinCaptureService : Service() {
         ws.connect(config)
     }
 
+    private fun ensureOverlayController(): FloatingOverlayController {
+        overlayController?.let { return it }
+        val ctrl = FloatingOverlayController(
+            context = this,
+            onTogglePause = {
+                isPaused = !isPaused
+                CabinStateBus.update {
+                    it.copy(
+                        isPaused = isPaused,
+                        vuLevel = if (isPaused) 0 else it.vuLevel,
+                        statusText = if (isPaused) {
+                            "⏸️ Đã tạm dừng (chạm ▶ trên bong bóng nổi để dịch tiếp)"
+                        } else {
+                            "🟢 Đang dịch cabin trực tiếp"
+                        },
+                    )
+                }
+                updateNotification()
+                isPaused
+            },
+            onToggleMute = {
+                val player = pacingPlayer
+                val livePcm = pcmStreamPlayer
+                val muted = !(player?.isMuted ?: livePcm?.isMuted ?: false)
+                player?.isMuted = muted
+                livePcm?.isMuted = muted
+                CabinStateBus.update { it.copy(isMuted = muted) }
+                muted
+            },
+            onQuickSwitchMode = {
+                val cur = CabinPrefs.load(this)
+                val nextMode = if (cur.mode == "live_e2e") "cascaded" else "live_e2e"
+                val nextVoice = if (nextMode == "live_e2e") "live:clone" else "gtts:auto"
+                val updated = cur.copy(mode = nextMode, voice = nextVoice)
+                CabinPrefs.save(this, updated)
+                CabinStateBus.update {
+                    it.copy(
+                        activeMode = updated.mode,
+                        lastTargetText = if (nextMode == "live_e2e") {
+                            "🎭 Đã chuyển sang End-to-End Cảm xúc..."
+                        } else {
+                            "⚡ Đã chuyển sang Pipeline 3 tầng..."
+                        },
+                    )
+                }
+                wsClient?.sendConfig(updated)
+            },
+            onQuickSwapLang = {
+                val cur = CabinPrefs.load(this)
+                val newSrc = cur.targetLang
+                val newTgt = if (cur.sourceLang == "auto") "vi" else cur.sourceLang
+                val updated = cur.copy(sourceLang = newSrc, targetLang = newTgt)
+                CabinPrefs.save(this, updated)
+                CabinStateBus.update {
+                    it.copy(
+                        activeSourceLang = updated.sourceLang,
+                        activeTargetLang = updated.targetLang,
+                    )
+                }
+                wsClient?.sendConfig(updated)
+            },
+            onHideRequested = {
+                setOverlayVisible(false, fromOverlayButton = true)
+            },
+            onStopRequested = {
+                stopEverything()
+                stopSelf()
+            },
+        )
+        overlayController = ctrl
+        return ctrl
+    }
+
+    private fun setOverlayVisible(visible: Boolean, fromOverlayButton: Boolean) {
+        if (visible) {
+            if (!Settings.canDrawOverlays(this)) {
+                isOverlayShown = false
+                CabinStateBus.update { it.copy(isOverlayVisible = false) }
+                mainHandler.post {
+                    Toast.makeText(
+                        this,
+                        "Chạm vào thông báo để mở app và cấp quyền bong bóng nổi.",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+                updateNotification()
+                return
+            }
+            ensureOverlayController().show()
+            isOverlayShown = true
+        } else {
+            overlayController?.hide()
+            isOverlayShown = false
+            if (fromOverlayButton) {
+                mainHandler.post {
+                    Toast.makeText(
+                        this,
+                        "Đã ẩn bong bóng nổi — kéo thanh thông báo để hiện lại hoặc dừng dịch.",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
+        val curCfg = CabinPrefs.load(this)
+        if (curCfg.showOverlay != isOverlayShown) {
+            CabinPrefs.save(this, curCfg.copy(showOverlay = isOverlayShown))
+        }
+        CabinStateBus.update { it.copy(isOverlayVisible = isOverlayShown) }
+        updateNotification()
+    }
+
     private fun stopEverything() {
         isPaused = false
+        isOverlayShown = false
         capturer?.stop()
         capturer = null
 
@@ -377,25 +455,44 @@ class CabinCaptureService : Service() {
         nm.createNotificationChannel(channel)
     }
 
+    private fun updateNotification() {
+        if (!CabinStateBus.state.value.isRunning) return
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.notify(NOTIF_ID, buildNotification())
+    }
+
     private fun buildNotification(): Notification {
         val openIntent = PendingIntent.getActivity(
             this,
             0,
             Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val stopIntent = PendingIntent.getService(
             this,
             1,
             Intent(this, CabinCaptureService::class.java).apply { action = ACTION_STOP },
-            PendingIntent.FLAG_IMMUTABLE,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val toggleOverlayIntent = PendingIntent.getService(
+            this,
+            2,
+            Intent(this, CabinCaptureService::class.java).apply { action = ACTION_TOGGLE_OVERLAY },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val overlayActionLabel = if (isOverlayShown) "Ẩn bong bóng" else "Hiện bong bóng"
+        val contentText = when {
+            isPaused -> "Đang tạm dừng dịch cabin"
+            !isOverlayShown -> "Đang dịch ngầm (đã ẩn bong bóng) — chạm Hiện bong bóng để mở lại"
+            else -> getString(R.string.notif_running_text)
+        }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle(getString(R.string.notif_running_title))
-            .setContentText(getString(R.string.notif_running_text))
+            .setContentText(contentText)
             .setOngoing(true)
             .setContentIntent(openIntent)
+            .addAction(android.R.drawable.ic_menu_view, overlayActionLabel, toggleOverlayIntent)
             .addAction(android.R.drawable.ic_media_pause, "Dừng", stopIntent)
             .build()
     }

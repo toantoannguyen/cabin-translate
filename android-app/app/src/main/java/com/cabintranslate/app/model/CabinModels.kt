@@ -17,6 +17,7 @@ data class CabinConfig(
     val voice: String = "live:clone",
     val baseSpeed: Float = 1.15f,
     val adaptivePacingEnabled: Boolean = true,
+    val showOverlay: Boolean = true,
     val showTelemetry: Boolean = false,
     val themeMode: String = "dark", // "dark" | "light"
 ) {
@@ -71,10 +72,11 @@ data class CabinUiState(
     val isPaused: Boolean = false,
     val isConnected: Boolean = false,
     val isMuted: Boolean = false,
+    val isOverlayVisible: Boolean = false,
     val activeMode: String = "live_e2e",
     val activeSourceLang: String = "en",
     val activeTargetLang: String = "vi",
-    val statusText: String = "Sẵn sàng kết nối Backend Server trên Laptop.",
+    val statusText: String = "Sẵn sàng dịch video trực tiếp.",
     val warningText: String = "",
     val vuLevel: Int = 0,
     val queueDurationSec: Float = 0f,
@@ -118,6 +120,7 @@ object CabinPrefs {
             voice = sp.getString("voice", "live:clone") ?: "live:clone",
             baseSpeed = sp.getFloat("baseSpeed", 1.15f).coerceIn(0.90f, 1.50f),
             adaptivePacingEnabled = sp.getBoolean("adaptivePacingEnabled", true),
+            showOverlay = sp.getBoolean("showOverlay", true),
             showTelemetry = sp.getBoolean("showTelemetry", false),
             themeMode = sp.getString("themeMode", "dark") ?: "dark",
         )
@@ -132,6 +135,7 @@ object CabinPrefs {
             .putString("voice", config.voice)
             .putFloat("baseSpeed", config.baseSpeed)
             .putBoolean("adaptivePacingEnabled", config.adaptivePacingEnabled)
+            .putBoolean("showOverlay", config.showOverlay)
             .putBoolean("showTelemetry", config.showTelemetry)
             .putString("themeMode", config.themeMode)
             .apply()

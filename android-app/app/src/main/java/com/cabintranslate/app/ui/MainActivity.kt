@@ -41,6 +41,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private var suppressSpinnerCallbacks = true
+    private var suppressSwitchCallbacks = false
+    private var lastObservedOverlayVisible: Boolean? = null
 
     private var currentMode: String = "live_e2e"
     private var currentThemeMode: String = "dark"
@@ -97,7 +99,33 @@ class MainActivity : AppCompatActivity() {
     private val overlayPermLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        continueStartFlow()
+        if (Settings.canDrawOverlays(this) || !binding.swShowOverlay.isChecked) {
+            continueStartFlow()
+        } else {
+            Toast.makeText(
+                this,
+                "Chưa bật quyền bong bóng nổi. Bạn có thể tắt 'Hiển thị bong bóng nổi' để dịch ngầm không cần quyền này.",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
+    private val overlayTogglePermLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (Settings.canDrawOverlays(this)) {
+            suppressSwitchCallbacks = true
+            binding.swShowOverlay.isChecked = true
+            suppressSwitchCallbacks = false
+            saveCurrentConfig()
+            pushOverlayVisibilityIfRunning(true)
+        } else {
+            suppressSwitchCallbacks = true
+            binding.swShowOverlay.isChecked = false
+            suppressSwitchCallbacks = false
+            saveCurrentConfig()
+            Toast.makeText(this, "Chưa cấp quyền hiển thị trên ứng dụng khác.", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private val mediaProjectionLauncher = registerForActivityResult(
@@ -111,11 +139,12 @@ class MainActivity : AppCompatActivity() {
                 putExtra(CabinCaptureService.EXTRA_RESULT_DATA, result.data)
             }
             ContextCompat.startForegroundService(this, svcIntent)
-            Toast.makeText(
-                this,
-                "Đã bật Dịch Cabin! Mở YouTube hoặc trình duyệt để nghe thuyết minh.",
-                Toast.LENGTH_LONG,
-            ).show()
+            val toastMsg = if (binding.swShowOverlay.isChecked) {
+                "Đã bật Dịch Cabin! Mở YouTube hoặc trình duyệt để nghe thuyết minh."
+            } else {
+                "Đã bật Dịch Cabin (ẩn bong bóng)! Kéo thanh thông báo để hiện lại hoặc dừng."
+            }
+            Toast.makeText(this, toastMsg, Toast.LENGTH_LONG).show()
             moveTaskToBack(true)
         } else {
             Toast.makeText(this, "Bạn đã hủy bật Dịch Cabin.", Toast.LENGTH_SHORT).show()
@@ -174,6 +203,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadSavedConfig() {
         suppressSpinnerCallbacks = true
+        suppressSwitchCallbacks = true
         val cfg = CabinPrefs.load(this)
         currentMode = cfg.mode
         currentThemeMode = cfg.themeMode
@@ -187,8 +217,10 @@ class MainActivity : AppCompatActivity() {
         binding.sbBaseSpeed.progress = speedProgress
         binding.tvBaseSpeedLabel.text = String.format(Locale.US, "%.2fx", cfg.baseSpeed)
         binding.swAdaptivePacing.isChecked = cfg.adaptivePacingEnabled
+        binding.swShowOverlay.isChecked = cfg.showOverlay
         binding.tvMetrics.visibility = if (showTelemetry) View.VISIBLE else View.GONE
         updateModeButtonsUi()
+        suppressSwitchCallbacks = false
         suppressSpinnerCallbacks = false
     }
 
@@ -231,6 +263,7 @@ class MainActivity : AppCompatActivity() {
         voice = voiceCodes[binding.spVoice.selectedItemPosition],
         baseSpeed = (0.90f + binding.sbBaseSpeed.progress / 100f).coerceIn(0.90f, 1.50f),
         adaptivePacingEnabled = binding.swAdaptivePacing.isChecked,
+        showOverlay = binding.swShowOverlay.isChecked,
         showTelemetry = showTelemetry,
         themeMode = currentThemeMode,
     )
@@ -243,6 +276,15 @@ class MainActivity : AppCompatActivity() {
         if (CabinStateBus.state.value.isRunning) {
             startService(Intent(this, CabinCaptureService::class.java).apply {
                 action = CabinCaptureService.ACTION_UPDATE_CONFIG
+            })
+        }
+    }
+
+    private fun pushOverlayVisibilityIfRunning(show: Boolean) {
+        if (CabinStateBus.state.value.isRunning) {
+            startService(Intent(this, CabinCaptureService::class.java).apply {
+                action = CabinCaptureService.ACTION_SET_OVERLAY_VISIBLE
+                putExtra(CabinCaptureService.EXTRA_SHOW_OVERLAY, show)
             })
         }
     }
@@ -294,8 +336,28 @@ class MainActivity : AppCompatActivity() {
         })
 
         binding.swAdaptivePacing.setOnCheckedChangeListener { _, _ ->
+            if (suppressSwitchCallbacks) return@setOnCheckedChangeListener
             saveCurrentConfig()
             pushLiveConfigIfRunning()
+        }
+
+        binding.swShowOverlay.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressSwitchCallbacks) return@setOnCheckedChangeListener
+            if (isChecked && CabinStateBus.state.value.isRunning && !Settings.canDrawOverlays(this)) {
+                Toast.makeText(
+                    this,
+                    "Cần bật quyền 'Hiển thị trên ứng dụng khác' để hiện bong bóng nổi.",
+                    Toast.LENGTH_LONG,
+                ).show()
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName"),
+                )
+                overlayTogglePermLauncher.launch(intent)
+                return@setOnCheckedChangeListener
+            }
+            saveCurrentConfig()
+            pushOverlayVisibilityIfRunning(isChecked)
         }
 
         binding.btnToggleCabin.setOnClickListener {
@@ -355,7 +417,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun continueStartFlow() {
-        if (!Settings.canDrawOverlays(this)) {
+        if (binding.swShowOverlay.isChecked && !Settings.canDrawOverlays(this)) {
             Toast.makeText(
                 this,
                 "Vui lòng bật quyền 'Hiển thị trên ứng dụng khác' cho Cabin Translate.",
@@ -390,7 +452,16 @@ class MainActivity : AppCompatActivity() {
                         currentMode = st.activeMode
                         updateModeButtonsUi()
                     }
+                    if (lastObservedOverlayVisible != st.isOverlayVisible) {
+                        lastObservedOverlayVisible = st.isOverlayVisible
+                        if (binding.swShowOverlay.isChecked != st.isOverlayVisible) {
+                            suppressSwitchCallbacks = true
+                            binding.swShowOverlay.isChecked = st.isOverlayVisible
+                            suppressSwitchCallbacks = false
+                        }
+                    }
                 } else {
+                    lastObservedOverlayVisible = null
                     binding.btnToggleCabin.text = "🎙️ Bắt đầu Dịch Cabin"
                     binding.btnToggleCabin.backgroundTintList = ColorStateList.valueOf(
                         ContextCompat.getColor(this@MainActivity, R.color.accent_blue)

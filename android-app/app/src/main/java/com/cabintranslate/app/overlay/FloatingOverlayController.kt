@@ -35,6 +35,7 @@ class FloatingOverlayController(
     private val onToggleMute: () -> Boolean,
     private val onQuickSwitchMode: () -> Unit,
     private val onQuickSwapLang: () -> Unit,
+    private val onHideRequested: () -> Unit,
     private val onStopRequested: () -> Unit,
 ) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -42,6 +43,9 @@ class FloatingOverlayController(
     private var scope: CoroutineScope? = null
     private var collectorJob: Job? = null
     private var isCollapsed = false
+
+    val isShowing: Boolean
+        get() = rootView != null
 
     private fun buildThemedContext(): Context {
         val prefs = CabinPrefs.load(context)
@@ -85,6 +89,7 @@ class FloatingOverlayController(
         val btnPause = view.findViewById<TextView>(R.id.btnOverlayPause)
         val btnMute = view.findViewById<TextView>(R.id.btnOverlayMute)
         val btnCollapse = view.findViewById<TextView>(R.id.btnOverlayCollapse)
+        val btnHide = view.findViewById<TextView>(R.id.btnOverlayHide)
         val btnStop = view.findViewById<TextView>(R.id.btnOverlayStop)
         val btnSwitchMode = view.findViewById<TextView>(R.id.btnOverlaySwitchMode)
         val btnSwapLang = view.findViewById<TextView>(R.id.btnOverlaySwapLang)
@@ -125,12 +130,22 @@ class FloatingOverlayController(
             btnMute.text = if (muted) "🔇" else "🔊"
         }
 
+        // Restore collapse state (e.g., after refreshTheme or re-show)
+        val initialVis = if (isCollapsed) View.GONE else View.VISIBLE
+        quickRow.visibility = initialVis
+        body.visibility = initialVis
+        btnCollapse.text = if (isCollapsed) "+" else "—"
+
         btnCollapse.setOnClickListener {
             isCollapsed = !isCollapsed
             val vis = if (isCollapsed) View.GONE else View.VISIBLE
             quickRow.visibility = vis
             body.visibility = vis
             btnCollapse.text = if (isCollapsed) "+" else "—"
+        }
+
+        btnHide.setOnClickListener {
+            onHideRequested()
         }
 
         btnSwitchMode.setOnClickListener {

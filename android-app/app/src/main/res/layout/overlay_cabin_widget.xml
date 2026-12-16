@@ -7,7 +7,7 @@
     android:orientation="vertical"
     android:padding="10dp">
 
-    <!-- Drag Handle + Live Status + Pause/Mute/Collapse/Stop -->
+    <!-- Drag Handle + Live Status + Pause/Mute/Collapse/Hide/Stop -->
     <LinearLayout
         android:id="@+id/overlayHeader"
         android:layout_width="match_parent"
@@ -20,6 +20,8 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="🟢 Cabin Translate"
             android:textColor="@color/text_primary"
             android:textSize="12sp"
@@ -29,7 +31,8 @@
             android:id="@+id/btnOverlayPause"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="7dp"
+            android:contentDescription="Tạm dừng hoặc tiếp tục"
+            android:paddingHorizontal="5dp"
             android:paddingVertical="3dp"
             android:text="⏸"
             android:textSize="14sp" />
@@ -38,7 +41,8 @@
             android:id="@+id/btnOverlayMute"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="7dp"
+            android:contentDescription="Tắt hoặc bật tiếng dịch"
+            android:paddingHorizontal="5dp"
             android:paddingVertical="3dp"
             android:text="🔊"
             android:textSize="14sp" />
@@ -47,7 +51,8 @@
             android:id="@+id/btnOverlayCollapse"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="6dp"
+            android:contentDescription="Thu gọn hoặc mở rộng khung nổi"
+            android:paddingHorizontal="5dp"
             android:paddingVertical="3dp"
             android:text="—"
             android:textColor="@color/text_muted"
@@ -55,10 +60,25 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/btnOverlayHide"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="2dp"
+            android:background="@drawable/bg_chip"
+            android:contentDescription="Ẩn bong bóng nổi (vẫn tiếp tục dịch ngầm)"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="3dp"
+            android:text="Ẩn"
+            android:textColor="@color/text_muted"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
             android:id="@+id/btnOverlayStop"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="6dp"
+            android:contentDescription="Dừng Dịch Cabin"
+            android:paddingHorizontal="5dp"
             android:paddingVertical="3dp"
             android:text="✕"
             android:textColor="@color/accent_red"
