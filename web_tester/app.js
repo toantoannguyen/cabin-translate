@@ -16,7 +16,6 @@ const el = {
   selTgtLang: document.getElementById("sel-tgt-lang"),
   btnSwapLang: document.getElementById("btn-swap-lang"),
   selMode: document.getElementById("sel-mode"),
-  selDomain: document.getElementById("sel-domain"),
   selVoice: document.getElementById("sel-voice"),
   rngOrigVol: document.getElementById("rng-orig-vol"),
   lblOrigVol: document.getElementById("lbl-orig-vol"),
@@ -330,7 +329,6 @@ function sendConfig() {
       mode: el.selMode.value,
       source_lang: el.selSrcLang.value,
       target_lang: el.selTgtLang.value,
-      domain: el.selDomain.value,
       voice: el.selVoice.value,
       adaptive_pacing_enabled: el.chkPacing.checked,
     }));
@@ -511,7 +509,6 @@ el.selMode.addEventListener("change", () => {
   }
   sendConfig();
 });
-el.selDomain.addEventListener("change", sendConfig);
 el.selVoice.addEventListener("change", sendConfig);
 el.rngOrigVol.addEventListener("input", () => {
   el.lblOrigVol.textContent = `${el.rngOrigVol.value}%`;
@@ -540,7 +537,6 @@ el.btnQuick.addEventListener("click", async () => {
         text,
         source_lang: el.selSrcLang.value,
         target_lang: el.selTgtLang.value,
-        domain: el.selDomain.value,
         voice: el.selVoice.value,
         pacing_mode: "normal",
       }),
@@ -583,7 +579,7 @@ async function initServerInfo() {
     el.badgeAsr.textContent = `ASR: ${info.asr_model} (${info.asr_device})`;
     el.badgeMt.textContent = `MT: ${info.translator_backend}`;
     if (info.translator_backend === "free-fallback") {
-      showBanner("ℹ️ Đang chạy chế độ dịch dự phòng không cần API key. Thêm GEMINI_API_KEY vào file .env để bật dịch Cabin hiểu ngữ cảnh & chuyên ngành (Gemini 3.5 Flash-Lite).");
+      showBanner("ℹ️ Đang chạy chế độ dịch dự phòng không cần API key. Thêm GEMINI_API_KEY vào file .env để bật dịch Cabin hiểu ngữ cảnh (Gemini 3.5 Flash-Lite).");
     }
   } catch {
     el.badgeConn.textContent = "Server offline";
