@@ -240,10 +240,10 @@ class CabinSessionPipeline:
                 )
             except asyncio.CancelledError:
                 raise
-            except Exception as exc:
+            except Exception:
                 logger.exception("ASR stage error on segment #%d", job.segment_id)
                 await self.on_event(
-                    StatusEvent(type="error", code="ASR_ERROR", message=str(exc)).model_dump()
+                    StatusEvent(type="error", code="ASR_ERROR", message="Lỗi nhận diện giọng nói tạm thời.").model_dump()
                 )
 
     async def _mt_worker(self) -> None:
@@ -306,10 +306,10 @@ class CabinSessionPipeline:
                 )
             except asyncio.CancelledError:
                 raise
-            except Exception as exc:
+            except Exception:
                 logger.exception("Translation stage error on segment #%d", job.segment_id)
                 await self.on_event(
-                    StatusEvent(type="error", code="TRANSLATE_ERROR", message=str(exc)).model_dump()
+                    StatusEvent(type="error", code="TRANSLATE_ERROR", message="Lỗi dịch thuật tạm thời.").model_dump()
                 )
 
     async def _tts_worker(self) -> None:
@@ -351,8 +351,8 @@ class CabinSessionPipeline:
                 await self.on_event(event.model_dump())
             except asyncio.CancelledError:
                 raise
-            except Exception as exc:
+            except Exception:
                 logger.exception("TTS stage error on segment #%d", job.segment_id)
                 await self.on_event(
-                    StatusEvent(type="error", code="TTS_ERROR", message=str(exc)).model_dump()
+                    StatusEvent(type="error", code="TTS_ERROR", message="Lỗi tổng hợp giọng nói tạm thời.").model_dump()
                 )

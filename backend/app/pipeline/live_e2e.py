@@ -283,7 +283,7 @@ class GeminiLiveTranslateSession:
                     StatusEvent(
                         type="warning",
                         code="LIVE_E2E_RECONNECT",
-                        message=f"Đang kết nối lại Gemini Live Translate ({exc})...",
+                        message="Đang kết nối lại chế độ dịch End-to-End...",
                     ).model_dump()
                 )
                 await asyncio.sleep(1.5)
