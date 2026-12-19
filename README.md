@@ -1,6 +1,6 @@
 # Cabin Translate — Hệ thống Dịch Cabin Thời gian thực Đa nền tảng (Anh → Việt)
 
-Dự án Đồ án Tốt nghiệp xây dựng ứng dụng **dịch cabin trực tiếp (Simultaneous Speech-to-Speech / Live TTS Dubbing)** theo kiến trúc Pipeline 3 tầng bất đồng bộ + Thuật toán điều tốc động **Adaptive Pacing**.
+ ứng dụng **dịch cabin trực tiếp (Simultaneous Speech-to-Speech / Live TTS Dubbing)** theo kiến trúc Pipeline 3 tầng bất đồng bộ + Thuật toán điều tốc động **Adaptive Pacing**.
 
 ## Cấu trúc thư mục
 - `backend/` — Server streaming FastAPI + WebSocket (`/ws/cabin`) dùng Python 3.12 (`uv`):
